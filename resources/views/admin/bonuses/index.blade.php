@@ -8,7 +8,6 @@
                 <option value="welcome">Welcome</option>
                 <option value="cashback">Cashback</option>
                 <option value="daily">Daily</option>
-                <option value="referral">Referral</option>
                 <option value="vip">VIP</option>
                 <option value="other">Other</option>
             </select>
