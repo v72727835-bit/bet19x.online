@@ -139,17 +139,36 @@ class AgentPanelTest extends TestCase
             ->assertSee(route('agent.login'))->assertSee(route('admin.agents.edit', $a))->assertSee(route('admin.agents.login-as', $a));
     }
 
-    public function test_referral_system_is_gone_but_agent_code_still_works(): void
+    public function test_referral_link_signup_joins_the_agent(): void
     {
         $a = $this->agent('sub_agent');
-        $this->get('/r/' . $a->referralCode())->assertNotFound();
-        $this->get('/register?ref=' . $a->referralCode())->assertOk()->assertDontSee('Invited by');
-        $this->post('/register', ['name' => 'New Guy', 'email' => 'newguy@t.com', 'password' => 'Password123!', 'password_confirmation' => 'Password123!', 'ref' => $a->referralCode()]);
-        $this->assertNull(User::where('email', 'newguy@t.com')->value('agent_id'));
-        $this->actingAs($a, 'agent')->get('/agent/dashboard')->assertOk()->assertDontSee('referral link', false);
+        $this->get('/r/' . $a->referralCode())->assertRedirect(route('register', ['ref' => $a->referralCode()]));
+        $this->get('/register?ref=' . $a->referralCode())->assertOk()->assertSee('Invited by ' . $a->name);
 
+        $this->post('/register', ['name' => 'New Guy', 'email' => 'newguy@t.com', 'password' => 'Password123!', 'password_confirmation' => 'Password123!', 'ref' => $a->referralCode()]);
+        $this->assertSame($a->id, User::where('email', 'newguy@t.com')->value('agent_id'));
+    }
+
+    public function test_signup_needs_a_valid_referral_code(): void
+    {
+        $a = $this->agent('agent');
+        $off = $this->agent('agent', null, 'agentpass1', false);
+        $base = ['name' => 'N', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'];
+        $this->get('/register')->assertOk()->assertSee('Referral code');
+        $this->post('/register', $base + ['email' => 'n1@t.com'])->assertSessionHasErrors('ref');
+        $this->post('/register', $base + ['email' => 'n2@t.com', 'ref' => 'BXZZZZ'])->assertSessionHasErrors('ref');
+        $this->post('/register', $base + ['email' => 'n3@t.com', 'ref' => $off->referralCode()])->assertSessionHasErrors('ref');
+        $this->assertSame(0, User::whereIn('email', ['n1@t.com', 'n2@t.com', 'n3@t.com'])->count());
+        $this->post('/register', $base + ['email' => 'n4@t.com', 'ref' => strtolower($a->referralCode())])->assertSessionHasNoErrors();
+        $this->assertSame($a->id, User::where('email', 'n4@t.com')->value('agent_id'));
+    }
+
+    public function test_bad_or_inactive_referral_code_is_ignored(): void
+    {
         $off = $this->agent('agent', null, 'agentpass1', false);
         $this->assertNull(Agent::findByReferralCode($off->referralCode()));
+        $this->assertNull(Agent::findByReferralCode('BXZZZZ'));
+        $this->get('/r/NOPE')->assertRedirect(route('register'));
     }
 
     public function test_share_is_commission_percent_of_players_win_or_loss(): void

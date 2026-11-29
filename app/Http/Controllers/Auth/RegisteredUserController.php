@@ -37,11 +37,23 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        // Joining needs a valid referral code (an active agent's code). No code, no account.
+        $code = trim((string) ($request->input('ref') ?: $request->session()->get('ref_code') ?: $request->cookie('bx_ref')));
+        if ($code === '') {
+            throw ValidationException::withMessages(['ref' => 'Referral code zaroori hai. Apne agent se code lekar daalo.']);
+        }
+        $referrer = \App\Models\Agent::findByReferralCode($code);
+        if (! $referrer) {
+            throw ValidationException::withMessages(['ref' => 'Ye referral code galat hai ya active nahi hai. Sahi code daalo.']);
+        }
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'agent_id' => $referrer?->id,
         ]);
+        $request->session()->forget('ref_code');
 
         Wallet::create(['user_id' => $user->id]);
 

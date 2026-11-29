@@ -10,6 +10,17 @@
 
     <form method="POST" action="{{ route('register') }}" class="bx-panel">
         @csrf
+        @php
+            $refCode = old('ref') ?: request('ref') ?: session('ref_code') ?: request()->cookie('bx_ref');
+            $refAgent = \App\Models\Agent::findByReferralCode($refCode);
+        @endphp
+        <label class="bx-field">
+            <span>Referral code *</span>
+            <input class="bx-input" type="text" name="ref" value="{{ $refAgent ? $refAgent->referralCode() : $refCode }}" required maxlength="20" autocomplete="off" placeholder="Code from your agent" style="text-transform:uppercase;">
+        </label>
+        @if ($refAgent)
+            <p class="bx-alert bx-alert-ok" style="margin-top:0;">Invited by {{ $refAgent->name }} (code {{ $refAgent->referralCode() }})</p>
+        @endif
         <label class="bx-field">
             <span>Full name</span>
             <input class="bx-input" type="text" name="name" value="{{ old('name') }}" required autofocus autocomplete="name">
