@@ -21,7 +21,15 @@
             <p class="fx-heading text-sm">Referral link — code {{ $agent->referralCode() }}</p>
             <p class="fx-muted text-xs">Players who sign up with this link are added under {{ $agent->name }}. Share: {{ rtrim(rtrim(number_format($agent->commission_rate, 2), '0'), '.') }}% of their players' win/loss.</p>
         </div>
+        @php $shareText = 'Join me on ' . config('app.name', 'BET19X') . ' - sign up with my referral code ' . $agent->referralCode() . ': ' . $agent->referralLink(); @endphp
         <code class="fx-input text-sm" style="user-select:all;">{{ $agent->referralLink() }}</code>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" class="fx-btn-outline text-xs" onclick="navigator.clipboard.writeText(@js($agent->referralLink())); this.textContent='Copied'">Copy link</button>
+            <a class="fx-btn text-xs" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($shareText) }}">WhatsApp</a>
+            <a class="fx-btn-outline text-xs" target="_blank" rel="noopener" href="https://t.me/share/url?url={{ urlencode($agent->referralLink()) }}&text={{ urlencode($shareText) }}">Telegram</a>
+            <a class="fx-btn-outline text-xs" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode($agent->referralLink()) }}">Facebook</a>
+            <a class="fx-btn-outline text-xs" href="sms:?&body={{ urlencode($shareText) }}">SMS</a>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">

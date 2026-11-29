@@ -5,7 +5,7 @@
         $pct = rtrim(rtrim(number_format($agent->commission_rate, 2), '0'), '.');
         $money = fn ($v, $dec = 2) => ($v < 0 ? '−' : '') . '₹' . number_format(abs($v), $dec);
         $link = $agent->referralLink();
-        $shareText = 'Join me on ' . ($siteSetting->site_name ?? 'BET19X') . ': ' . $link;
+        $shareText = 'Join me on ' . ($siteSetting->site_name ?? 'BET19X') . ' - sign up with my referral code ' . $agent->referralCode() . ': ' . $link;
     @endphp
 
     <div class="bx-pagehead">
@@ -30,7 +30,7 @@
     </div>
 
     {{-- Referral link --}}
-    <section class="bx-section" x-data="{ copied: '' }">
+    <section class="bx-section" x-data="{ copied: '', canShare: !!navigator.share }">
         <div class="bx-panel">
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
                 <div class="bx-grow">
@@ -42,7 +42,13 @@
                 <input class="bx-input" style="flex:1; min-width:220px; font-size:14px;" readonly value="{{ $link }}" onclick="this.select()" aria-label="Referral link">
                 <button type="button" class="bx-btn bx-btn-gold" @click="navigator.clipboard.writeText(@js($link)); copied = 'link'; setTimeout(() => copied = '', 1500)" x-text="copied === 'link' ? 'Copied' : 'Copy link'">Copy link</button>
                 <a class="bx-btn bx-btn-green" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($shareText) }}">Share on WhatsApp</a>
-                <a class="bx-btn bx-btn-ghost" target="_blank" rel="noopener" href="https://t.me/share/url?url={{ urlencode($link) }}">Telegram</a>
+                <button type="button" class="bx-btn bx-btn-gold" x-show="canShare" x-cloak
+                        @click="navigator.share({ title: @js($siteSetting->site_name ?? 'BET19X'), text: @js($shareText), url: @js($link) }).catch(() => {})">Share via…</button>
+                <a class="bx-btn bx-btn-ghost" target="_blank" rel="noopener" href="https://t.me/share/url?url={{ urlencode($link) }}&text={{ urlencode($shareText) }}">Telegram</a>
+                <a class="bx-btn bx-btn-ghost" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode($link) }}&quote={{ urlencode($shareText) }}">Facebook</a>
+                <a class="bx-btn bx-btn-ghost" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text={{ urlencode($shareText) }}">X</a>
+                <a class="bx-btn bx-btn-ghost" href="sms:?&body={{ urlencode($shareText) }}">SMS</a>
+                <a class="bx-btn bx-btn-ghost" href="mailto:?subject={{ rawurlencode('Join ' . ($siteSetting->site_name ?? 'BET19X')) }}&body={{ rawurlencode($shareText) }}">Email</a>
             </div>
         </div>
     </section>

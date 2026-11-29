@@ -149,6 +149,15 @@ class AgentPanelTest extends TestCase
         $this->assertSame($a->id, User::where('email', 'newguy@t.com')->value('agent_id'));
     }
 
+    public function test_referral_link_has_share_buttons_for_whatsapp_and_others(): void
+    {
+        $a = $this->agent('agent');
+        $this->actingAs($a, 'agent')->get('/agent/dashboard')->assertOk()
+            ->assertSee('wa.me', false)->assertSee('t.me/share', false)->assertSee('facebook.com/sharer', false)
+            ->assertSee('Share via', false)->assertSee(urlencode($a->referralCode()), false);
+        $this->actingAs($this->admin(), 'admin')->get('/admin/agents/' . $a->id)->assertOk()->assertSee('wa.me', false);
+    }
+
     public function test_signup_needs_a_valid_referral_code(): void
     {
         $a = $this->agent('agent');
