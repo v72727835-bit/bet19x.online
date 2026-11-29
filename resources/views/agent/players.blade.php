@@ -17,7 +17,7 @@
 
     <div class="bx-panel ag-scroll" style="padding:4px;">
         @if ($users->isEmpty())
-            <p class="bx-empty">No players yet.</p>
+            <p class="bx-empty">No players yet. Share your referral link from the Overview tab.</p>
         @else
             <table class="ag-table">
                 <thead><tr><th>Player</th><th>Via</th><th>Balance</th><th>Deposited</th><th>Bets</th><th>Staked</th><th>Won</th><th>Your share</th><th>Last bet</th><th>Joined</th><th></th></tr></thead>

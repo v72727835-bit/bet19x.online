@@ -37,6 +37,18 @@ Route::get('/manifest.webmanifest', function () {
     ], 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_SLASHES);
 })->name('pwa.manifest');
 
+// Agent referral link: remember the code for 30 days, then send to sign-up
+Route::get('/r/{code}', function (\Illuminate\Http\Request $request, string $code) {
+    $agent = App\Models\Agent::findByReferralCode($code);
+    if (! $agent) {
+        return redirect()->route('register');
+    }
+    $request->session()->put('ref_code', $agent->referralCode());
+
+    return redirect()->route('register', ['ref' => $agent->referralCode()])
+        ->withCookie(cookie('bx_ref', $agent->referralCode(), 60 * 24 * 30));
+})->name('referral');
+
 Route::get('/dashboard', function () {
     return view('dashboard');
 })->name('dashboard');
