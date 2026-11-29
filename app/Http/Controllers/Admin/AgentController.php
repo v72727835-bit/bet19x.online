@@ -77,6 +77,44 @@ class AgentController extends Controller
         return view('admin.agents.edit', compact('agent', 'parents'));
     }
 
+    /** Admin credit / debit of an agent's credit limit or commission balance. */
+    public function adjust(Request $request, Agent $agent)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:credit,debit',
+            'field' => 'required|in:credit_limit,wallet_balance',
+            'amount' => 'required|numeric|min:0.01|max:100000000',
+            'reason' => 'required|string|max:255',
+        ]);
+        $amount = round((float) $data['amount'], 2);
+        $field = $data['field'];
+        $error = null;
+
+        \Illuminate\Support\Facades\DB::connection($agent->getConnectionName())->transaction(function () use ($agent, $data, $amount, $field, &$error) {
+            $a = Agent::whereKey($agent->id)->lockForUpdate()->first();
+            $cur = (float) $a->{$field};
+            $new = $data['action'] === 'credit' ? $cur + $amount : $cur - $amount;
+            if ($new < 0) {
+                $error = 'Debit nahi ho sakta: abhi sirf ₹' . number_format($cur, 2) . ' hai.';
+                return;
+            }
+            if ($field === 'credit_limit' && $new < (float) $a->credit_used) {
+                $error = 'Credit limit ₹' . number_format((float) $a->credit_used, 2) . ' (jitna agent use kar chuka hai) se neeche nahi ja sakti.';
+                return;
+            }
+            $a->{$field} = $new;
+            $a->save();
+        });
+
+        if ($error) {
+            return back()->withErrors(['amount' => $error]);
+        }
+
+        AuditLog::record('Agent Management', 'Agent ' . ucfirst($data['action']), "Agent #{$agent->id} ({$agent->name}): {$data['action']} {$amount} ({$field}) - {$data['reason']}");
+
+        return back()->with('status', ($data['action'] === 'credit' ? 'Credit' : 'Debit') . ' ho gaya: ₹' . number_format($amount, 2));
+    }
+
     public function update(Request $request, Agent $agent)
     {
         $data = $request->validate([

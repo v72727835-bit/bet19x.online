@@ -112,7 +112,7 @@ abstract class TestCase extends BaseTestCase
             $t->id(); $t->string('label'); $t->string('url'); $t->integer('sort_order')->default(0); $t->boolean('is_active')->default(true); $t->timestamps();
         });
         Schema::create('user_teams', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('match_event_id')->nullable(); $t->timestamps(); });
-        Schema::create('contest_entries', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('contest_id')->nullable(); $t->string('status')->nullable(); $t->timestamps(); });
+        Schema::create('contest_entries', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('contest_id')->nullable(); $t->string('status')->nullable(); $t->decimal('entry_fee_paid', 12, 2)->default(0); $t->decimal('prize_won', 12, 2)->default(0); $t->timestamps(); });
         Schema::create('login_logs', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id')->nullable(); $t->unsignedBigInteger('admin_id')->nullable(); $t->string('ip_address')->nullable(); $t->string('device')->nullable(); $t->text('user_agent')->nullable(); $t->timestamp('login_at')->nullable(); $t->timestamps(); });
         Schema::create('astech_bet_logs', function (Blueprint $t) {
             $t->id(); $t->string('transaction_id', 191)->unique(); $t->string('user_id', 50)->index();
