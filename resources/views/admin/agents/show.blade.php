@@ -85,7 +85,7 @@
             </form>
         </div>
         <table class="w-full fx-table">
-            <thead><tr><th>User</th><th>Email</th><th>Wallet</th><th>KYC</th><th>Status</th></tr></thead>
+            <thead><tr><th>User</th><th>Email</th><th>Wallet</th><th>KYC</th><th>Status</th><th></th></tr></thead>
             <tbody>
                 @forelse($agent->users as $u)
                     <tr>
@@ -94,12 +94,14 @@
                         <td>₹{{ number_format($u->wallet_balance ?? 0, 2) }}</td>
                         <td>{{ ucfirst($u->kyc_status) }}</td>
                         <td>{{ $u->is_blocked ? 'Blocked' : 'Active' }}</td>
+                        <td class="whitespace-nowrap"><a href="{{ route('admin.users.show', $u) }}" class="fx-btn-outline text-xs">Profile</a> <a href="{{ route('admin.users.edit', $u) }}" class="fx-btn-outline text-xs">Edit</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center fx-muted py-6">Is agent ke under koi user nahi hai.</td></tr>
+                    <tr><td colspan="6" class="text-center fx-muted py-6">Is agent ke under koi user nahi hai.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 
+    @include('admin.agents._adjust')
 </x-admin-layout>

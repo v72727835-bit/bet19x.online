@@ -26,6 +26,16 @@ class AsTechController extends Controller
         $q = mb_strtolower(trim((string) $request->query('q', '')));
         $cat = (string) $request->query('category', '');
         $prov = (string) $request->query('provider', '');
+        // Typing a category name (e.g. "sport" -> Sportsbook) shows exactly that category.
+        $matched = null;
+        $norm = preg_replace('/[\s_\-]+/', '', $q);
+        if ($cat === '' && $norm !== '' && mb_strlen($norm) >= 4) {
+            $cats = array_values(array_unique(array_filter(array_map(fn ($g) => (string) ($g['category'] ?? ''), $all))));
+            foreach ($cats as $c) {
+                if (str_starts_with(preg_replace('/[\s_\-]+/', '', mb_strtolower($c)), $norm)) { $matched = $c; break; }
+            }
+        }
+        if ($matched !== null) { $cat = $matched; $q = ''; }
         $f = array_values(array_filter($all, function ($g) use ($q, $cat, $prov) {
             if ($cat !== '' && ($g['category'] ?? '') !== $cat) return false;
             if ($prov !== '' && ($g['provider'] ?? '') !== $prov) return false;
@@ -38,7 +48,7 @@ class AsTechController extends Controller
             'id' => $g['gameId'], 'title' => $g['title'] ?? '', 'provider' => $g['provider'] ?? '',
             'category' => $g['category'] ?? '', 'img' => $g['imageUrl'] ?? null,
         ], array_slice($f, ($page - 1) * $per, $per));
-        return response()->json(['data' => $rows, 'total' => count($f), 'page' => $page, 'per' => $per]);
+        return response()->json(['data' => $rows, 'total' => count($f), 'page' => $page, 'per' => $per, 'matched_category' => $matched]);
     }
 
     public function gameMeta(AsTechApi $api)
@@ -108,8 +118,12 @@ class AsTechController extends Controller
         } catch (\Throwable $e) {
             return redirect('/dashboard#ag-root')->with('error', 'Game launch failed: ' . $e->getMessage());
         }
-        return redirect()->away($s['gameUrl'])
-            ->withHeaders(['Cache-Control' => 'no-store, no-cache, must-revalidate']);
+        // Play inside our own page (our URL stays in the address bar) instead of
+        // sending the player to the provider's address.
+        return response()->view('games.play', [
+            'gameUrl' => $s['gameUrl'],
+            'title' => (string) $request->query('t', 'Game'),
+        ])->withHeaders(['Cache-Control' => 'no-store, no-cache, must-revalidate']);
     }
 
     private function ok(float $cash)

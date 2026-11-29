@@ -167,7 +167,8 @@ Route::prefix('admin')->group(function(){
    Route::match(['POST','PUT','PATCH','DELETE'],'admin-users/{admin}/toggle',[\App\Http\Controllers\Admin\AdminUserController::class,'toggle'])->name('admin.admin-users.toggle');
    Route::match(['GET','HEAD'],'license',[\App\Http\Controllers\Admin\LicenseController::class,'index'])->name('admin.license.index');
    Route::match(['POST','PUT','PATCH','DELETE'],'settings/license',[\App\Http\Controllers\Admin\SettingsController::class,'updateLicense'])->name('admin.settings.license');
-   Route::match(['POST','PUT','PATCH','DELETE'],'wallet/{user}/adjust',[\App\Http\Controllers\Admin\WalletManagementController::class,'manualAdjust'])->name('admin.wallet.adjust');
+   Route::post('agents/{agent}/adjust', [\App\Http\Controllers\Admin\AgentController::class, 'adjust'])->name('admin.agents.adjust');
+    Route::match(['POST','PUT','PATCH','DELETE'],'wallet/{user}/adjust',[\App\Http\Controllers\Admin\WalletManagementController::class,'manualAdjust'])->name('admin.wallet.adjust');
    Route::match(['PUT','PATCH','POST'],'admin-users/{admin}/update',[\App\Http\Controllers\Admin\AdminUserController::class,'update'])->name('admin.admin-users.update');
   });
  });

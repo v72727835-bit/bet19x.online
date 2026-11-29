@@ -74,26 +74,6 @@
                 </div>
             </div>
 
-            <div class="mt-6 pt-4" style="border-top: 1px solid var(--fx-border);">
-                <p class="fx-heading text-sm mb-2">Manual Wallet Adjustment</p>
-                <form method="POST" action="{{ route('admin.wallet.adjust', $user) }}" class="space-y-2">
-                    @csrf
-                    <select name="balance_type" class="fx-input text-xs w-full">
-                        <option value="deposit_balance">Deposit Balance</option>
-                        <option value="winnings_balance">Winnings Balance</option>
-                        <option value="bonus_balance">Bonus Balance</option>
-                    </select>
-                    <div class="flex gap-2">
-                        <select name="action" class="fx-input text-xs">
-                            <option value="credit">Credit</option>
-                            <option value="debit">Debit</option>
-                        </select>
-                        <input type="number" step="0.01" name="amount" placeholder="Amount" class="fx-input text-xs flex-1" required>
-                    </div>
-                    <input type="text" name="reason" placeholder="Reason" class="fx-input text-xs w-full" required>
-                    <button class="fx-btn text-xs w-full">Apply Adjustment</button>
-                </form>
-            </div>
         </div>
 
         <div class="lg:col-span-2 space-y-4">
@@ -185,4 +165,5 @@
             </table>
         </div>
     </div>
+    @include('admin.users._adjust')
 </x-admin-layout>

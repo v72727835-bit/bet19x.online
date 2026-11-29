@@ -27,4 +27,5 @@
             <a href="{{ route('admin.users.show', $user) }}" class="fx-btn-outline text-sm">Cancel</a>
         </div>
     </form>
+    @include('admin.users._adjust')
 </x-admin-layout>

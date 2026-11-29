@@ -91,6 +91,7 @@
                 showErr(!!d.error);
                 (d.data || []).forEach(function (x) { grid.appendChild(tile(x)); });
                 more.hidden = !(st.page * d.per < d.total);
+                if (d.matched_category && st.q) $('ag-title').textContent = label(d.matched_category);
                 $('ag-count').textContent = d.total ? d.total.toLocaleString('en-IN') + ' games' : '';
                 if (!d.total && !d.error) grid.innerHTML = '<p class="bx-empty">No games match this search. Try another name, or pick a provider.</p>';
             })

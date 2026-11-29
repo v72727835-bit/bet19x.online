@@ -51,4 +51,5 @@
             <a href="{{ route('admin.agents.show', $agent) }}" class="fx-btn-outline text-sm">Cancel</a>
         </div>
     </form>
+    @include('admin.agents._adjust')
 </x-admin-layout>

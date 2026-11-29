@@ -179,26 +179,41 @@ class WalletManagementController extends Controller
             'reason' => 'required|string|max:255',
         ]);
 
-        $wallet = $user->wallet;
+        $type = $request->balance_type;
+        $amount = round((float) $request->amount, 2);
+        $error = null;
 
-        DB::transaction(function () use ($request, $wallet) {
-            if ($request->action === 'credit') {
-                $wallet->increment($request->balance_type, $request->amount);
+        DB::connection($user->getConnectionName())->transaction(function () use ($request, $user, $type, $amount, &$error) {
+            $wallet = \App\Models\Wallet::firstOrCreate(['user_id' => $user->id], [
+                'deposit_balance' => 0, 'winnings_balance' => 0, 'bonus_balance' => 0,
+            ]);
+            $wallet = \App\Models\Wallet::whereKey($wallet->id)->lockForUpdate()->first();
+
+            if ($request->action === 'debit') {
+                if ((float) $wallet->{$type} < $amount) {
+                    $error = 'Debit nahi ho sakta: is balance mein sirf ₹' . number_format((float) $wallet->{$type}, 2) . ' hai.';
+                    return;
+                }
+                $wallet->decrement($type, $amount);
             } else {
-                $wallet->decrement($request->balance_type, $request->amount);
+                $wallet->increment($type, $amount);
             }
 
             $wallet->transactions()->create([
                 'type' => $request->action,
-                'amount' => $request->amount,
-                'description' => 'Manual adjustment: ' . $request->reason,
-                'reference_id' => 'manual-' . now()->timestamp,
+                'amount' => $amount,
+                'description' => 'Manual ' . $request->action . ' (' . str_replace('_balance', '', $type) . '): ' . $request->reason,
+                'reference_id' => 'manual-' . now()->timestamp . '-' . bin2hex(random_bytes(3)),
             ]);
         });
 
-        AuditLog::record('Wallet Management', 'Manual Adjustment', "User #{$user->id}: {$request->action} {$request->amount} ({$request->balance_type})");
+        if ($error) {
+            return back()->withErrors(['amount' => $error]);
+        }
 
-        return back()->with('status', 'Wallet manually adjust ho gaya.');
+        AuditLog::record('Wallet Management', 'Manual Adjustment', "User #{$user->id}: {$request->action} {$amount} ({$type}) - {$request->reason}");
+
+        return back()->with('status', ($request->action === 'credit' ? 'Credit' : 'Debit') . ' ho gaya: ₹' . number_format($amount, 2));
     }
 
     public function transactions(Request $request)
