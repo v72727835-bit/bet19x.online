@@ -4,8 +4,6 @@
     @php
         $pct = rtrim(rtrim(number_format($agent->commission_rate, 2), '0'), '.');
         $money = fn ($v, $dec = 2) => ($v < 0 ? '−' : '') . '₹' . number_format(abs($v), $dec);
-        $link = $agent->referralLink();
-        $shareText = 'Join me on ' . ($siteSetting->site_name ?? 'BET19X') . ': ' . $link;
     @endphp
 
     <div class="bx-pagehead">
@@ -29,23 +27,6 @@
         </div>
     </div>
 
-    {{-- Referral link --}}
-    <section class="bx-section" x-data="{ copied: '' }">
-        <div class="bx-panel">
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
-                <div class="bx-grow">
-                    <b style="font-size:16px;">Your referral link</b>
-                    <small style="color:var(--bx-muted);">Players who sign up with this link or code {{ $agent->referralCode() }} join your network automatically.</small>
-                </div>
-            </div>
-            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                <input class="bx-input" style="flex:1; min-width:220px; font-size:14px;" readonly value="{{ $link }}" onclick="this.select()" aria-label="Referral link">
-                <button type="button" class="bx-btn bx-btn-gold" @click="navigator.clipboard.writeText(@js($link)); copied = 'link'; setTimeout(() => copied = '', 1500)" x-text="copied === 'link' ? 'Copied' : 'Copy link'">Copy link</button>
-                <a class="bx-btn bx-btn-green" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($shareText) }}">Share on WhatsApp</a>
-                <a class="bx-btn bx-btn-ghost" target="_blank" rel="noopener" href="https://t.me/share/url?url={{ urlencode($link) }}">Telegram</a>
-            </div>
-        </div>
-    </section>
 
     <section class="bx-section">
         <div class="bx-stats">
@@ -92,7 +73,7 @@
         <div class="bx-section-head"><h2 class="bx-h2">Top players</h2><a href="{{ route('agent.players') }}">All players</a></div>
         <div class="bx-panel ag-scroll" style="padding:4px;">
             @if ($top->isEmpty())
-                <p class="bx-empty">No bets in this period yet. Share your referral link to bring players in.</p>
+                <p class="bx-empty">No bets in this period yet.</p>
             @else
                 <table class="ag-table">
                     <thead><tr><th>Player</th><th>Bets</th><th>Staked</th><th>Won</th><th>Your share</th><th></th></tr></thead>
