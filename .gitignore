@@ -35,3 +35,4 @@ Homestead.yaml
 /android/captures
 *.jks
 *.keystore
+/storage/app/igaming.json

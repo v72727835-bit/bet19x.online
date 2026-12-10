@@ -424,14 +424,19 @@
                 @if($fxAdmin?->hasPermission('settings') || $fxAdmin?->isSuperAdmin())
                 <button @click="toggleGroup('settings')" class="fx-nav-group-title fx-group-toggle">
                     <span>Settings</span>
-                    <svg class="fx-nav-chevron" :class="isGroupOpen('settings', {{ (request()->routeIs('admin.settings.edit') || request()->routeIs('admin.license.*') || request()->routeIs('admin.admin-users.*')) ? 'true' : 'false' }}) ? 'rotated' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
+                    <svg class="fx-nav-chevron" :class="isGroupOpen('settings', {{ (request()->routeIs('admin.settings.edit') || request()->routeIs('admin.game-api.*') || request()->routeIs('admin.license.*') || request()->routeIs('admin.admin-users.*')) ? 'true' : 'false' }}) ? 'rotated' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
                 </button>
-                <div x-show="collapsed || isGroupOpen('settings', {{ (request()->routeIs('admin.settings.edit') || request()->routeIs('admin.license.*') || request()->routeIs('admin.admin-users.*')) ? 'true' : 'false' }})">
+                <div x-show="collapsed || isGroupOpen('settings', {{ (request()->routeIs('admin.settings.edit') || request()->routeIs('admin.game-api.*') || request()->routeIs('admin.license.*') || request()->routeIs('admin.admin-users.*')) ? 'true' : 'false' }})">
                 @if($fxAdmin?->hasPermission('settings'))
                 <a href="{{ route('admin.settings.edit') }}" class="fx-nav-link {{ request()->routeIs('admin.settings.edit') ? 'active' : '' }}">
                     <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.34.51 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
                     <span class="fx-label">General Settings</span>
                     <span class="fx-tooltip">General Settings</span>
+                </a>
+                <a href="{{ route('admin.game-api.index') }}" class="fx-nav-link {{ request()->routeIs('admin.game-api.*') ? 'active' : '' }}">
+                    <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="12" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M7 11v4M5 13h4M15 12h.01M18 14h.01"/></svg>
+                    <span class="fx-label">Game API</span>
+                    <span class="fx-tooltip">Game API</span>
                 </a>
                 @endif
                 @if($fxAdmin?->isSuperAdmin())

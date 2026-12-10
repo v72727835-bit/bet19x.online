@@ -8,6 +8,11 @@ white-label (multi-tenant) support. Currency: INR.
 - **Games** – third-party AS Tech API (`app/Services/AsTechApi.php`, `AsTechController`).
   Provider calls `POST /api/astech/callback` (`getBalance`, `writeBet`, `rollback`),
   verified with an HMAC-SHA256 `X-Signature` header.
+- **Games via iGaming API (our own API, https://igameingapi.live)** – `app/Services/IGamingApi.php`.
+  When a key is set (Admin → Game API, or `IGAMING_*` in `.env`) the game list, provider list and
+  launch come from it instead of AS Tech. Finished rounds arrive at `POST /api/igaming/webhook`
+  (signed `round.settled` events) and update the player's wallet once per round.
+  Set that URL as the Callback URL in the iGaming API panel.
 - **Admin panel** (`/admin`) – users, agents, bets, odds, matches, bonuses, promo codes, VIP,
   risk, reports, security, CMS, wallet approvals. Access is role based:
   - `super_admin` – everything (admin accounts, license, security, manual wallet adjust)

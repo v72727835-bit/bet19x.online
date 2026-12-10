@@ -158,6 +158,8 @@ Route::prefix('admin')->group(function(){
   Route::middleware('admin.perm:settings')->group(function(){
    Route::match(['GET','HEAD'],'settings/edit',[\App\Http\Controllers\Admin\SettingsController::class,'edit'])->name('admin.settings.edit');
    Route::match(['PUT','PATCH','POST'],'settings',[\App\Http\Controllers\Admin\SettingsController::class,'update'])->name('admin.settings.update');
+   Route::get('game-api',[\App\Http\Controllers\Admin\GameApiController::class,'index'])->name('admin.game-api.index');
+   Route::post('game-api',[\App\Http\Controllers\Admin\GameApiController::class,'update'])->name('admin.game-api.update');
   });
   // Super admin only: admin accounts & permissions, license, manual wallet adjustment
   Route::middleware('admin.role:super_admin')->group(function(){

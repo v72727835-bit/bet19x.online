@@ -117,6 +117,9 @@ Route::get('/games/launch/{gameId}', [App\Http\Controllers\AsTechController::cla
     ->middleware('auth')->name('astech.launch');
 Route::post('/api/astech/callback', [App\Http\Controllers\AsTechController::class, 'callback'])
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+// ---- iGaming API (our own game API) round webhooks ----
+Route::post('/api/igaming/webhook', [App\Http\Controllers\IGamingController::class, 'webhook'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
 // ---- Agent panel (master agents / agents / sub-agents) ----
 Route::prefix('agent')->name('agent.')->group(function () {
     Route::middleware('guest:agent')->group(function () {

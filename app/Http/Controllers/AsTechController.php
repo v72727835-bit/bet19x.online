@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Wallet;
 use App\Services\AsTechApi;
+use App\Services\IGamingApi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,9 @@ class AsTechController extends Controller
 
     public function gameList(Request $request, AsTechApi $api)
     {
+        if (IGamingApi::enabled()) {
+            return $this->igList($request, app(IGamingApi::class));
+        }
         try {
             $all = $this->inrGames($api);
         } catch (\Throwable $e) {
@@ -53,6 +57,9 @@ class AsTechController extends Controller
 
     public function gameMeta(AsTechApi $api)
     {
+        if (IGamingApi::enabled()) {
+            return $this->igMeta(app(IGamingApi::class));
+        }
         try {
             $all = $this->inrGames($api);
         } catch (\Throwable $e) {
@@ -107,12 +114,101 @@ class AsTechController extends Controller
             'provider_info' => $info,
         ]);
     }
+    /* ---------- iGaming API (our own API) ---------- */
+
+    private function igList(Request $request, IGamingApi $api)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $cat = (string) $request->query('category', '');
+        $prov = (string) $request->query('provider', '');
+        // Typing a category name (e.g. "sport" -> sports) shows exactly that category.
+        $matched = null;
+        $norm = preg_replace('/[\s_\-]+/', '', mb_strtolower($q));
+        if ($cat === '' && $norm !== '' && mb_strlen($norm) >= 4) {
+            foreach (IGamingApi::CATEGORIES as $c) {
+                if (str_starts_with($c, $norm) || str_starts_with($norm, $c)) { $matched = $c; break; }
+            }
+        }
+        if ($matched !== null) { $cat = $matched; $q = ''; }
+        if ($cat !== '' && ! in_array($cat, IGamingApi::CATEGORIES, true)) {
+            $cat = strtolower($cat);
+            if (! in_array($cat, IGamingApi::CATEGORIES, true)) $cat = 'other';
+        }
+        $page = max(1, (int) $request->query('page', 1));
+        $per = 36;
+        try {
+            $d = $api->games(['q' => mb_substr($q, 0, 60), 'category' => $cat, 'provider' => $prov], $page, $per);
+        } catch (\Throwable $e) {
+            return response()->json(['data' => [], 'total' => 0, 'error' => $e->getMessage()]);
+        }
+        $rows = array_map(fn ($g) => [
+            'id' => $g['id'], 'title' => $g['name'] ?? '', 'provider' => $g['provider'] ?? '',
+            'category' => $g['category'] ?? '', 'img' => $g['thumbnail'] ?? null,
+        ], $d['items'] ?? []);
+
+        return response()->json(['data' => $rows, 'total' => (int) ($d['total'] ?? 0), 'page' => $page, 'per' => $per, 'matched_category' => $matched]);
+    }
+
+    private function igMeta(IGamingApi $api)
+    {
+        try {
+            [$cats, $list] = Cache::remember('igaming_meta', 1800, fn () => [$api->categoryCounts(), $api->providers()]);
+        } catch (\Throwable $e) {
+            return response()->json(['categories' => [], 'providers' => []]);
+        }
+        $provs = []; $info = [];
+        foreach ($list as $p) {
+            $k = (string) ($p['name'] ?? '');
+            if ($k === '') continue;
+            $provs[$k] = (int) ($p['games'] ?? 0);
+            $info[$k] = ['name' => $k, 'logo' => ($p['logo'] ?? '') ?: null];
+        }
+        arsort($provs);
+
+        $pinned = \App\Models\SiteSetting::providerOrder();
+        $keys = array_keys($provs);
+        $countRank = array_flip($keys);
+        usort($keys, function ($a, $b) use ($pinned, $countRank) {
+            $pa = $pinned[$a] ?? null;
+            $pb = $pinned[$b] ?? null;
+            if ($pa !== null && $pb !== null) return $pa <=> $pb ?: $countRank[$a] <=> $countRank[$b];
+            if ($pa !== null || $pb !== null) return $pa !== null ? -1 : 1;
+            return $countRank[$a] <=> $countRank[$b];
+        });
+        $ordered = [];
+        foreach ($keys as $k) $ordered[$k] = $provs[$k];
+
+        return response()->json([
+            'categories' => $cats,
+            'providers' => $ordered,
+            'provider_order' => $keys,
+            'provider_info' => $info,
+        ]);
+    }
+
     public function launch(Request $request, AsTechApi $api, string $gameId)
     {
         $uid = (string) $request->user()->id;
-        Wallet::firstOrCreate(['user_id' => $uid], [
+        $wallet = Wallet::firstOrCreate(['user_id' => $uid], [
             'deposit_balance' => 0, 'winnings_balance' => 0, 'bonus_balance' => 0,
         ]);
+        if (IGamingApi::enabled()) {
+            try {
+                $s = app(IGamingApi::class)->launch($uid, $gameId,
+                    (float) $wallet->deposit_balance + (float) $wallet->winnings_balance,
+                    (string) ($request->user()->name ?? ''));
+            } catch (\Throwable $e) {
+                return redirect('/dashboard#ag-root')->with('error', 'Game launch failed: ' . $e->getMessage());
+            }
+            if (! empty($s['game']['id'])) {
+                IGamingApi::rememberGame($s['game']['id'], (string) ($s['game']['name'] ?? ''), (string) ($s['game']['provider'] ?? ''));
+            }
+
+            return response()->view('games.play', [
+                'gameUrl' => $s['launchUrl'],
+                'title' => (string) $request->query('t', $s['game']['name'] ?? 'Game'),
+            ])->withHeaders(['Cache-Control' => 'no-store, no-cache, must-revalidate']);
+        }
         try {
             $s = $api->open($uid, $gameId);
         } catch (\Throwable $e) {
