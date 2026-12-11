@@ -204,6 +204,12 @@ class AsTechController extends Controller
                 IGamingApi::rememberGame($s['game']['id'], (string) ($s['game']['name'] ?? ''), (string) ($s['game']['provider'] ?? ''));
             }
 
+            // Some games (e.g. 9Wicket) give a one-time link that won't run inside
+            // an iframe: send the player straight to it in the full browser tab.
+            if (($s['openMode'] ?? 'embed') === 'tab') {
+                return redirect()->away($s['launchUrl']);
+            }
+
             return response()->view('games.play', [
                 'gameUrl' => $s['launchUrl'],
                 'title' => (string) $request->query('t', $s['game']['name'] ?? 'Game'),
