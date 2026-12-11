@@ -136,9 +136,9 @@ class IGamingApi
             'gameId' => $gameId,
             'language' => (string) ($s['language'] ?? 'en'),
         ];
-        if (! empty($s['return_url'])) {
-            $body['returnUrl'] = (string) $s['return_url'];
-        }
+        // Where the player lands after leaving the game. Some games (9Wicket) need a
+        // plain URL with no "?" query, so default to our dashboard.
+        $body['returnUrl'] = ! empty($s['return_url']) ? (string) $s['return_url'] : url('/dashboard');
         if ($nickname) {
             $body['nickname'] = mb_substr($nickname, 0, 40);
         }
