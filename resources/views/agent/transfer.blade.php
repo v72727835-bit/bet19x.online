@@ -28,7 +28,7 @@
 
     {{-- Agent to agent: master, distributor and reseller can all send to any agent by its unique code --}}
     <section class="bx-section">
-        <div class="bx-section-head"><h2 class="bx-h2">Send to an agent</h2></div>
+        <div class="bx-section-head"><h2 class="bx-h2">Agent: credit / debit</h2></div>
         <div class="bx-panel" style="max-width:620px;" x-data="{ copied: false }">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 <div class="bx-grow">
@@ -42,13 +42,13 @@
         </div>
 
         <form method="POST" action="{{ route('agent.transfer.agent') }}" class="bx-panel" style="max-width:620px; margin-top:12px;"
-              x-data="{ code: @js(old('code', '')), who: null, checking: false, timer: null,
+              x-data="{ dir: @js(old('direction', 'credit')), code: @js(old('code', '')), who: null, checking: false, timer: null,
                         look() { clearTimeout(this.timer); this.who = null; this.code = this.code.toUpperCase().trim(); if (this.code.length < 3) return;
                                  this.timer = setTimeout(() => { this.checking = true;
                                    fetch(@js(route('agent.transfer.agent.lookup')) + '?code=' + encodeURIComponent(this.code), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                                      .then(r => r.json()).then(d => { this.who = d; }).catch(() => {}).finally(() => { this.checking = false; }); }, 350); } }"
               x-init="if (code) look()"
-              onsubmit="return confirm('Send ₹' + this.amount.value + ' now? This cannot be undone.');">
+              onsubmit="return confirm((this.direction.value === 'debit' ? 'Debit ₹' : 'Send ₹') + this.amount.value + ' now? This cannot be undone.');">
             @csrf
             <label class="bx-field">
                 <span>Receiver's agent code</span>
@@ -59,7 +59,13 @@
             <p x-show="who && !who.found && code.length >= 3" style="display:none; margin:-6px 0 12px; color:#ff8a9a; font-size:14px; font-weight:700;">No active agent with this code.</p>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
-                <label class="bx-field"><span>What to send</span>
+                <label class="bx-field"><span>Credit / Debit</span>
+                    <select class="bx-input" name="direction" x-model="dir">
+                        <option value="credit">Credit (bhejein)</option>
+                        <option value="debit">Debit (wapas lein)</option>
+                    </select>
+                </label>
+                <label class="bx-field"><span>What</span>
                     <select class="bx-input" name="kind">
                         @foreach (\App\Services\AgentTransfer::KINDS as $k => $label)
                             <option value="{{ $k }}" @selected(old('kind', 'credit') === $k)>{{ $label }}</option>
@@ -69,22 +75,22 @@
                 <label class="bx-field"><span>Amount (₹)</span><input class="bx-input" type="number" step="1" min="{{ \App\Services\AgentTransfer::MIN }}" name="amount" value="{{ old('amount') }}" required></label>
             </div>
             <label class="bx-field"><span>Note (optional)</span><input class="bx-input" name="note" maxlength="120" value="{{ old('note') }}"></label>
-            <button type="submit" class="bx-btn bx-btn-gold" :disabled="!(who && who.found)">Send</button>
-            <p class="bx-sub" style="margin-top:8px;">Credit: only your unused credit can move, and your credit limit goes down by the same amount.</p>
+            <button type="submit" class="bx-btn bx-btn-gold" :disabled="!(who && who.found)" x-text="dir === 'debit' ? 'Debit' : 'Send'">Send</button>
+            <p class="bx-sub" style="margin-top:8px;">Credit: only your unused credit can move, and your credit limit goes down by the same amount. Debit: takes credit / commission balance back from an agent under you.</p>
         </form>
     </section>
 
     {{-- Agent to player: any agent can send to any player by user ID / email / phone --}}
     <section class="bx-section">
-        <div class="bx-section-head"><h2 class="bx-h2">Send to a player</h2></div>
+        <div class="bx-section-head"><h2 class="bx-h2">Player: credit / debit</h2></div>
         <form method="POST" action="{{ route('agent.transfer.user') }}" class="bx-panel" style="max-width:620px;"
-              x-data="{ to: @js(old('to', '')), who: null, checking: false, timer: null,
+              x-data="{ dir: @js(old('direction', 'credit')), to: @js(old('to', '')), who: null, checking: false, timer: null,
                         look() { clearTimeout(this.timer); this.who = null; if (this.to.trim().length < 1) return;
                                  this.timer = setTimeout(() => { this.checking = true;
                                    fetch(@js(route('agent.transfer.user.lookup')) + '?to=' + encodeURIComponent(this.to.trim()), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                                      .then(r => r.json()).then(d => { this.who = d; }).catch(() => {}).finally(() => { this.checking = false; }); }, 350); } }"
               x-init="if (to) look()"
-              onsubmit="return confirm('Send ₹' + this.amount.value + ' to this player now? This cannot be undone.');">
+              onsubmit="return confirm((this.direction.value === 'debit' ? 'Debit ₹' + this.amount.value + ' from' : 'Send ₹' + this.amount.value + ' to') + ' this player now? This cannot be undone.');">
             @csrf
             <label class="bx-field">
                 <span>Player's user ID, email or phone</span>
@@ -96,7 +102,13 @@
             <p x-show="who && !who.found" style="display:none; margin:-6px 0 12px; color:#ff8a9a; font-size:14px; font-weight:700;">No player found. Check the ID, email or phone.</p>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
-                <label class="bx-field"><span>Pay from</span>
+                <label class="bx-field"><span>Credit / Debit</span>
+                    <select class="bx-input" name="direction" x-model="dir">
+                        <option value="credit">Credit (bhejein)</option>
+                        <option value="debit">Debit (wapas lein)</option>
+                    </select>
+                </label>
+                <label class="bx-field"><span x-text="dir === 'debit' ? 'Add back to' : 'Pay from'">Pay from</span>
                     <select class="bx-input" name="kind">
                         @foreach (\App\Services\AgentTransfer::KINDS as $k => $label)
                             <option value="{{ $k }}" @selected(old('kind', 'credit') === $k)>{{ $label }}</option>
@@ -106,7 +118,8 @@
                 <label class="bx-field"><span>Amount (₹)</span><input class="bx-input" type="number" step="1" min="{{ \App\Services\AgentUserTransfer::MIN }}" max="{{ \App\Services\AgentUserTransfer::MAX }}" name="amount" value="{{ old('amount') }}" required></label>
             </div>
             <label class="bx-field"><span>Note (optional)</span><input class="bx-input" name="note" maxlength="120" value="{{ old('note') }}"></label>
-            <button type="submit" class="bx-btn bx-btn-gold" :disabled="!(who && who.found && !who.blocked)">Send to player</button>
+            <button type="submit" class="bx-btn bx-btn-gold" :disabled="!(who && who.found && !who.blocked)" x-text="dir === 'debit' ? 'Debit from player' : 'Send to player'">Send to player</button>
+            <p class="bx-sub" x-show="dir === 'debit'" style="display:none; margin-top:8px;">Debit: only from players in your network. Taken from their deposit balance first, then winnings, and added back to your credit / commission balance.</p>
             <p class="bx-sub" style="margin-top:8px;">The player gets it as deposit balance straight away. Players can also send money back to you with your agent code {{ $agent->referralCode() }}; it comes to you as credit.</p>
         </form>
     </section>

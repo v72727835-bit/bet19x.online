@@ -48,7 +48,7 @@ class AgentUserTransferTest extends TestCase
         $retail = $this->agent('Retail', 'sub_agent', 300);
         $p = $this->user('Ravi Kumar', 0, 0, $other->id);   // belongs to someone else's network
 
-        $this->actingAs($master, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Send to a player');
+        $this->actingAs($master, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Player: credit / debit');
         $this->actingAs($master, 'agent')->post('/agent/transfer-user', ['to' => $p->id, 'kind' => 'credit', 'amount' => 200])->assertRedirect()->assertSessionHas('status');
         $this->actingAs($dist, 'agent')->post('/agent/transfer-user', ['to' => 'ravikumar@t.com', 'kind' => 'credit', 'amount' => 100])->assertSessionHas('status');
         $this->actingAs($retail, 'agent')->post('/agent/transfer-user', ['to' => '#' . $p->id, 'kind' => 'credit', 'amount' => 50])->assertSessionHas('status');
@@ -204,5 +204,33 @@ class AgentUserTransferTest extends TestCase
     {
         $sub = Admin::create(['name' => 'S', 'email' => 's@admin.com', 'password' => 'secret123', 'role' => 'support', 'is_active' => true, 'permissions' => ['bets']]);
         $this->actingAs($sub, 'admin')->post('/admin/agents/transfer-user', ['direction' => 'agent_to_user', 'agent_id' => 1, 'user' => 1, 'kind' => 'credit', 'amount' => 50, 'reason' => 'x'])->assertForbidden();
+    }
+
+    public function test_agent_debits_own_network_player_but_not_others(): void
+    {
+        $master = $this->agent('Alpha', 'master_agent', 1000, 0, 50);
+        $child = Agent::create(['name' => 'Kid', 'email' => 'kid@ag.com', 'password' => Hash::make('pass1234'), 'role' => 'agent', 'parent_id' => $master->id,
+            'commission_rate' => 5, 'credit_limit' => 300, 'credit_used' => 0, 'wallet_balance' => 40, 'is_active' => true]);
+        $mine = $this->user('Mine One', 100, 50, $child->id);
+        $theirs = $this->user('Other One', 500, 0, $this->agent('Other')->id);
+
+        $this->actingAs($master, 'agent')->post('/agent/transfer-user', ['to' => $mine->id, 'kind' => 'credit', 'amount' => 120, 'direction' => 'debit'])->assertSessionHas('status');
+        $this->assertEquals(0, (float) $this->wallet($mine)->deposit_balance);
+        $this->assertEquals(30, (float) $this->wallet($mine)->winnings_balance);
+        $this->assertEquals(1120, (float) $master->fresh()->credit_limit);
+        $this->assertSame(1, WalletTransaction::where('type', 'transfer_out')->count());
+
+        // not his network
+        $this->actingAs($master, 'agent')->post('/agent/transfer-user', ['to' => $theirs->id, 'kind' => 'credit', 'amount' => 10, 'direction' => 'debit'])->assertSessionHasErrors('to');
+        $this->assertEquals(500, (float) $this->wallet($theirs)->deposit_balance);
+        // more than the player has
+        $this->actingAs($master, 'agent')->post('/agent/transfer-user', ['to' => $mine->id, 'kind' => 'credit', 'amount' => 999, 'direction' => 'debit'])->assertSessionHasErrors('to_amount');
+
+        // debit an agent under you; a child cannot debit its parent
+        $this->actingAs($master, 'agent')->post('/agent/transfer-agent', ['code' => $child->referralCode(), 'kind' => 'balance', 'amount' => 25, 'direction' => 'debit'])->assertSessionHas('status');
+        $this->assertEquals(15, (float) $child->fresh()->wallet_balance);
+        $this->assertEquals(75, (float) $master->fresh()->wallet_balance);
+        $this->actingAs($child, 'agent')->post('/agent/transfer-agent', ['code' => $master->referralCode(), 'kind' => 'balance', 'amount' => 5, 'direction' => 'debit'])->assertSessionHasErrors('code');
+        $this->assertEquals(75, (float) $master->fresh()->wallet_balance);
     }
 }

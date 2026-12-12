@@ -405,6 +405,20 @@ class AgentPanelController extends Controller
             return back()->withInput()->withErrors(['to' => 'Is user ID / email / phone ka koi player nahi mila.']);
         }
 
+        if ($request->input('direction') === 'debit') {
+            // Taking money back: only from players of the agent's own network.
+            if (! in_array((int) $to->agent_id, $me->scopeIds(), true)) {
+                return back()->withInput()->withErrors(['to' => 'Debit sirf aapke network ke players se ho sakta hai.']);
+            }
+            try {
+                $ref = \App\Services\AgentUserTransfer::userToAgent($to, $me, (float) $data['amount'], $data['kind'], "agent {$me->name} (debit)", $data['note'] ?? null);
+            } catch (\DomainException $e) {
+                return back()->withInput()->withErrors(['to_amount' => $e->getMessage()]);
+            }
+
+            return back()->with('status', '₹' . number_format((float) $data['amount'], 2) . " player {$to->name} (#{$to->id}) se debit karke aapke paas aa gaye. Ref {$ref}");
+        }
+
         try {
             $ref = \App\Services\AgentUserTransfer::agentToUser($me, $to, (float) $data['amount'], $data['kind'], "agent {$me->name}", $data['note'] ?? null);
         } catch (\DomainException $e) {
@@ -472,6 +486,20 @@ class AgentPanelController extends Controller
         }
         if ($to->id === $me->id) {
             return back()->withInput()->withErrors(['code' => 'Ye aapka apna code hai.']);
+        }
+
+        if ($request->input('direction') === 'debit') {
+            // Taking credit / balance back: only from agents under this agent.
+            if (! in_array((int) $to->id, $me->descendantIds(), true)) {
+                return back()->withInput()->withErrors(['code' => 'Debit sirf aapke neeche wale agents se ho sakta hai.']);
+            }
+            try {
+                $ref = \App\Services\AgentTransfer::send($to, $me, (float) $data['amount'], $data['kind'], "{$me->roleLabel()} {$me->name} (debit)", $data['note'] ?? null);
+            } catch (\DomainException $e) {
+                return back()->withInput()->withErrors(['amount' => str_replace('transfer', 'debit', $e->getMessage())]);
+            }
+
+            return back()->with('status', '₹' . number_format((float) $data['amount'], 2) . ' ' . strtolower(\App\Services\AgentTransfer::KINDS[$data['kind']]) . " {$to->name} ({$to->roleLabel()}) se debit karke aapke paas aa gaya. Ref {$ref}");
         }
 
         try {

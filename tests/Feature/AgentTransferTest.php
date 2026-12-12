@@ -78,7 +78,7 @@ class AgentTransferTest extends TestCase
         $a = $this->agent('Alpha', 'master_agent', 1000);
         $b = $this->agent('Beta', 'master_agent', 0);
 
-        $this->actingAs($a, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Send to an agent')->assertSee($a->referralCode());
+        $this->actingAs($a, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Agent: credit / debit')->assertSee($a->referralCode());
         $this->actingAs($a, 'agent')->post('/agent/transfer-agent', ['code' => strtolower($b->referralCode()), 'kind' => 'credit', 'amount' => 250])
             ->assertRedirect()->assertSessionHas('status');
 
@@ -93,8 +93,8 @@ class AgentTransferTest extends TestCase
         $dist = $this->agent('Dist', 'agent', 1000);
         $retail = $this->agent('Retail', 'sub_agent', 1000);
 
-        $this->actingAs($dist, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Send to an agent');
-        $this->actingAs($retail, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Send to an agent');
+        $this->actingAs($dist, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Agent: credit / debit');
+        $this->actingAs($retail, 'agent')->get('/agent/transfer')->assertOk()->assertSee('Agent: credit / debit');
 
         $this->actingAs($dist, 'agent')->post('/agent/transfer-agent', ['code' => $master->referralCode(), 'kind' => 'credit', 'amount' => 100])->assertSessionHas('status');   // up
         $this->actingAs($master, 'agent')->post('/agent/transfer-agent', ['code' => $retail->referralCode(), 'kind' => 'credit', 'amount' => 50])->assertSessionHas('status');  // down, skipping a level
