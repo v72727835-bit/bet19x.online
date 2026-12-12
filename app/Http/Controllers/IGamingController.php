@@ -67,4 +67,18 @@ class IGamingController extends Controller
         return response()->json(['balance' => $bal, 'formatted' => number_format($bal, 2)])
             ->withHeaders(['Cache-Control' => 'no-store']);
     }
+
+    /** Player came back from a game: cash out transfer-wallet games, then go to the dashboard. */
+    public function returned(Request $request, IGamingApi $api, string $gameId)
+    {
+        $uid = (string) $request->user()->id;
+        if (IGamingApi::enabled() && IGamingApi::openTransferGame($uid) === $gameId) {
+            $amount = $api->cashout($uid, $gameId);
+            if ($amount > 0) {
+                return redirect('/dashboard')->with('status', '₹' . number_format($amount, 2) . ' game se wallet mein wapas aa gaye.');
+            }
+        }
+
+        return redirect('/dashboard');
+    }
 }

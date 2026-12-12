@@ -120,6 +120,8 @@ Route::post('/api/astech/callback', [App\Http\Controllers\AsTechController::clas
 // ---- iGaming API (our own game API) round webhooks ----
 Route::post('/api/igaming/webhook', [App\Http\Controllers\IGamingController::class, 'webhook'])
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+Route::get('/games/return/{gameId}', [App\Http\Controllers\IGamingController::class, 'returned'])
+    ->middleware('auth')->name('igaming.return');
 Route::get('/games/wallet', [App\Http\Controllers\IGamingController::class, 'wallet'])
     ->middleware(['auth', 'throttle:30,1'])->name('igaming.wallet');
 // ---- Agent panel (master agents / agents / sub-agents) ----

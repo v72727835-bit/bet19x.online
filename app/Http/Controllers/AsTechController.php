@@ -193,22 +193,33 @@ class AsTechController extends Controller
             'deposit_balance' => 0, 'winnings_balance' => 0, 'bonus_balance' => 0,
         ]);
         if (IGamingApi::enabled()) {
-            // Settle any rounds from earlier play first, so the game gets the real balance.
-            app(\App\Services\IGamingRounds::class)->sync(true);
+            $ig = app(IGamingApi::class);
+            $rounds = app(\App\Services\IGamingRounds::class);
+            // Money still parked in another transfer-wallet game (9Wicket)? Bring it back first.
+            $open = IGamingApi::openTransferGame($uid);
+            if ($open !== null && $open !== $gameId) {
+                $ig->cashout($uid, $open);
+            }
+            // Settle rounds from earlier play first, so the game gets the real balance.
+            $rounds->sync(true);
             $wallet->refresh();
             $balance = round((float) $wallet->deposit_balance + (float) $wallet->winnings_balance, 2);
-            if ($balance <= 0) {
+            // Re-opening 9Wicket with chips still inside is fine even when the wallet is 0.
+            if ($balance <= 0 && $open !== $gameId) {
                 return redirect('/dashboard#ag-root')->with('error', 'Aapke wallet mein balance nahi hai. Game khelne ke liye pehle deposit karein.');
             }
             try {
-                $s = app(IGamingApi::class)->launch($uid, $gameId,
-                    $balance,
-                    (string) ($request->user()->name ?? ''));
+                $s = $ig->launch($uid, $gameId, max(0, $balance), (string) ($request->user()->name ?? ''));
             } catch (\Throwable $e) {
                 return redirect('/dashboard#ag-root')->with('error', 'Game launch failed: ' . $e->getMessage());
             }
             if (! empty($s['game']['id'])) {
                 IGamingApi::rememberGame($s['game']['id'], (string) ($s['game']['name'] ?? ''), (string) ($s['game']['provider'] ?? ''));
+            }
+            if (isset($s['transfer'])) {
+                // Transfer-wallet game: the money moved in is taken from the wallet by the round sync.
+                IGamingApi::setOpenTransferGame($uid, $gameId);
+                $rounds->sync(true);
             }
 
             // Some games (e.g. 9Wicket) give a one-time link that won't run inside

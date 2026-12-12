@@ -138,12 +138,43 @@ class IGamingApi
         ];
         // Where the player lands after leaving the game. Some games (9Wicket) need a
         // plain URL with no "?" query, so default to our dashboard.
-        $body['returnUrl'] = ! empty($s['return_url']) ? (string) $s['return_url'] : url('/dashboard');
+        // Where the player lands after leaving the game: our return page cashes out
+        // transfer-wallet games (9Wicket) and then shows the dashboard. No "?" allowed.
+        $body['returnUrl'] = url('/games/return/' . rawurlencode($gameId));
         if ($nickname) {
             $body['nickname'] = mb_substr($nickname, 0, 40);
         }
 
         return $this->call('POST', '/v1/game/launch', [], $body);
+    }
+
+    /**
+     * Transfer-wallet games (9Wicket): bring the player's chips back to the site wallet.
+     * The API records them as a win round; we apply it right away. Returns the amount.
+     */
+    public function cashout(string $playerId, string $gameId): float
+    {
+        try {
+            $d = $this->call('POST', '/v1/game/cashout', [], ['playerId' => $playerId, 'gameId' => $gameId]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0.0; // keep it marked open; we try again next time
+        }
+        self::setOpenTransferGame($playerId, null);
+        app(IGamingRounds::class)->sync(true);
+
+        return (float) ($d['amount'] ?? 0);
+    }
+
+    public static function openTransferGame(string $playerId): ?string
+    {
+        return Cache::get('igaming_transfer:' . $playerId);
+    }
+
+    public static function setOpenTransferGame(string $playerId, ?string $gameId): void
+    {
+        $gameId === null ? Cache::forget('igaming_transfer:' . $playerId) : Cache::forever('igaming_transfer:' . $playerId, $gameId);
     }
 
     /** Webhook check: hex HMAC-SHA256(webhookSecret, "{timestamp}.{rawBody}"), max 10 minutes old. */

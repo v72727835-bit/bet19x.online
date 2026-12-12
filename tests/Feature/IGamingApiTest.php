@@ -152,6 +152,48 @@ class IGamingApiTest extends TestCase
         Http::assertSent(fn ($r) => str_contains($r->url(), '/v1/game/launch') && $r['balance'] == 250);
     }
 
+    public function test_9wicket_reopen_keeps_chips_and_return_cashes_out(): void
+    {
+        $u = User::create(['name' => 'P', 'email' => uniqid() . '@p.com', 'password' => 'x']);
+        Wallet::create(['user_id' => $u->id, 'deposit_balance' => 1980, 'winnings_balance' => 0]);
+        $rounds = [];
+        $launch = function ($credited) use (&$rounds, $u) {
+            if ($credited > 0) {
+                $rounds[] = ['id' => 'in1', 'playerId' => (string) $u->id, 'gameId' => '9w', 'gameName' => '9Wicket', 'currency' => 'INR', 'bet' => $credited, 'win' => 0];
+            }
+            return Http::response(['ok' => true, 'data' => ['launchUrl' => 'https://9w.test/play', 'openMode' => 'tab',
+                'transfer' => ['credited' => $credited, 'chips' => 1980], 'game' => ['id' => '9w', 'name' => '9Wicket', 'provider' => '9wickets']]]);
+        };
+        $n = 0;
+        Http::fake(function ($req) use (&$rounds, &$n, $launch, $u) {
+            if (str_contains($req->url(), '/v1/rounds')) {
+                return Http::response(['ok' => true, 'data' => ['items' => array_reverse($rounds), 'total' => count($rounds)]]);
+            }
+            if (str_contains($req->url(), '/v1/game/launch')) {
+                return $launch($n++ === 0 ? 1980 : 0);
+            }
+            if (str_contains($req->url(), '/v1/game/cashout')) {
+                $rounds[] = ['id' => 'out1', 'playerId' => (string) $u->id, 'gameId' => '9w', 'gameName' => '9Wicket', 'currency' => 'INR', 'bet' => 0, 'win' => 1500];
+                return Http::response(['ok' => true, 'data' => ['amount' => 1500, 'chips' => 0, 'transferWallet' => true]]);
+            }
+            return Http::response(['ok' => false], 404);
+        });
+        $bal = fn () => (float) Wallet::where('user_id', $u->id)->first()->deposit_balance + (float) Wallet::where('user_id', $u->id)->first()->winnings_balance;
+
+        $this->actingAs($u)->get('/games/launch/9w')->assertRedirect('https://9w.test/play');
+        $this->assertEquals(0, $bal()); // 1980 moved into 9Wicket
+
+        // Re-open with wallet 0: allowed (chips are inside), nothing taken again
+        $this->actingAs($u)->get('/games/launch/9w')->assertRedirect('https://9w.test/play');
+        $this->assertEquals(0, $bal());
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/v1/game/launch') && $r['returnUrl'] === url('/games/return/9w'));
+
+        // Player comes back: remaining 1500 returns to the wallet
+        $this->actingAs($u)->get('/games/return/9w')->assertRedirect('/dashboard');
+        $this->assertEquals(1500, $bal());
+        $this->assertNull(\App\Services\IGamingApi::openTransferGame((string) $u->id));
+    }
+
     public function test_without_key_site_falls_back_to_astech(): void
     {
         config(['igaming.key' => null]);
