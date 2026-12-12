@@ -13,7 +13,21 @@
     </style>
 </head>
 <body>
-    <div class="bar"><a href="{{ url('/dashboard') }}">&larr; Back</a><span>{{ config('app.name', 'BET19X') }}</span></div>
+    <div class="bar"><a href="{{ url('/dashboard') }}">&larr; Back</a><span>{{ config('app.name', 'BET19X') }}</span>@if(!empty($walletUrl))<span style="margin-left:auto">Wallet: ₹<b id="wbal">{{ $balance ?? '' }}</b></span>@endif</div>
     <iframe src="{{ $gameUrl }}" allow="autoplay; fullscreen; clipboard-write; payment" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+    @if(!empty($walletUrl))
+    <script>
+    (function () {
+        var el = document.getElementById('wbal');
+        function tick() {
+            fetch(@json($walletUrl), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) { if (d && d.formatted) el.textContent = d.formatted; })
+                .catch(function () {});
+        }
+        setInterval(tick, 10000);
+    })();
+    </script>
+    @endif
 </body>
 </html>

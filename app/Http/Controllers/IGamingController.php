@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Wallet;
 use App\Services\IGamingApi;
+use App\Services\IGamingRounds;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Webhooks from our iGaming API. Each finished round arrives as a signed
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class IGamingController extends Controller
 {
-    public function webhook(Request $request, IGamingApi $api)
+    public function webhook(Request $request, IGamingApi $api, IGamingRounds $rounds)
     {
         $raw = $request->getContent();
         $ok = $api->verifyWebhook($raw,
@@ -35,60 +35,12 @@ class IGamingController extends Controller
         }
 
         $d = (array) ($p['data'] ?? []);
-        $roundId = (string) ($d['roundId'] ?? '');
-        $login = (string) ($d['playerId'] ?? '');
-        $bet = round((float) ($d['betAmount'] ?? 0), 2);
-        $win = round((float) ($d['winAmount'] ?? 0), 2);
-        $cur = strtoupper((string) ($d['currency'] ?? ''));
-        $game = (string) ($d['gameId'] ?? '');
-        if ($roundId === '' || $login === '') {
-            return response()->json(['ok' => false, 'error' => 'roundId and playerId required'], 422);
-        }
-        if ($bet < 0 || $win < 0 || $bet > 10000000 || $win > 10000000) {
-            return response()->json(['ok' => false, 'error' => 'Invalid amount'], 422);
-        }
-        $want = strtoupper((string) (IGamingApi::settings()['currency'] ?? 'INR'));
-        if ($cur !== '' && $cur !== $want) {
-            return response()->json(['ok' => false, 'error' => 'Currency mismatch'], 422);
-        }
-        IGamingApi::rememberGame($game, (string) ($d['gameName'] ?? ''), '');
-
-        $txn = 'ig_' . $roundId;
-        $db = DB::connection((new Wallet)->getConnectionName());
         try {
-            $r = $db->transaction(function () use ($db, $txn, $login, $bet, $win, $game, $d, $want) {
-                $dup = $db->table('astech_bet_logs')->where('transaction_id', $txn)->first();
-                if ($dup) {
-                    return ['ok', (float) $dup->balance_after, true];
-                }
-                $w = Wallet::where('user_id', $login)->lockForUpdate()->first();
-                if (! $w) {
-                    return ['fail', 'Player not found', false];
-                }
-
-                $dep = (float) $w->deposit_balance;
-                $wn = (float) $w->winnings_balance;
-                $bal = round($dep + $wn, 2);
-                // The round already happened at the game, so never go below zero.
-                $take = round(min($bet, $bal), 2);
-                $fromDep = round(min($dep, $take), 2);
-                $fromWin = round($take - $fromDep, 2);
-                $w->deposit_balance = round($dep - $fromDep, 2);
-                $w->winnings_balance = round($wn - $fromWin + $win, 2);
-                $w->save();
-                $new = round((float) $w->deposit_balance + (float) $w->winnings_balance, 2);
-
-                $db->table('astech_bet_logs')->insert([
-                    'transaction_id' => $txn, 'user_id' => $login, 'game_id' => $game,
-                    'round_id' => (string) ($d['providerRoundId'] ?? ''), 'bet' => $bet, 'win' => $win,
-                    'from_deposit' => $fromDep, 'from_winnings' => $fromWin,
-                    'balance_before' => $bal, 'balance_after' => $new,
-                    'currency' => $want, 'rolled_back' => 0,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
-
-                return ['ok', $new, false];
-            });
+            $r = $rounds->apply([
+                'id' => $d['roundId'] ?? '', 'playerId' => $d['playerId'] ?? '', 'gameId' => $d['gameId'] ?? '',
+                'gameName' => $d['gameName'] ?? '', 'currency' => $d['currency'] ?? '',
+                'bet' => $d['betAmount'] ?? 0, 'win' => $d['winAmount'] ?? 0, 'providerRoundId' => $d['providerRoundId'] ?? '',
+            ]);
         } catch (\Throwable $e) {
             report($e);
 
@@ -96,10 +48,23 @@ class IGamingController extends Controller
         }
 
         if ($r[0] !== 'ok') {
-            // Unknown player: ack so the API does not retry forever.
-            return response()->json(['ok' => false, 'error' => $r[1]]);
+            // Bad data / unknown player: ack (200) so the API does not retry forever.
+            $code = in_array($r[1], ['Invalid amount', 'Currency mismatch', 'roundId and playerId required'], true) ? 422 : 200;
+
+            return response()->json(['ok' => false, 'error' => $r[1]], $code);
         }
 
         return response()->json(['ok' => true, 'balance' => $r[1], 'duplicate' => $r[2]]);
+    }
+
+    /** Player's live balance (pulls new rounds first). Polled by the game page. */
+    public function wallet(Request $request, IGamingRounds $rounds)
+    {
+        $rounds->sync();
+        $w = Wallet::where('user_id', (string) $request->user()->id)->first();
+        $bal = $w ? round((float) $w->deposit_balance + (float) $w->winnings_balance, 2) : 0.0;
+
+        return response()->json(['balance' => $bal, 'formatted' => number_format($bal, 2)])
+            ->withHeaders(['Cache-Control' => 'no-store']);
     }
 }

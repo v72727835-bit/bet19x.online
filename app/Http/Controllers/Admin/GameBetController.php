@@ -12,6 +12,7 @@ class GameBetController extends Controller
 {
     public function index(Request $request)
     {
+        app(\App\Services\IGamingRounds::class)->sync(); // pick up the latest game rounds
         $q = AstechBetLog::query();
 
         if ($u = trim((string) $request->get('user'))) {

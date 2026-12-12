@@ -218,6 +218,7 @@ class WalletManagementController extends Controller
 
     public function transactions(Request $request)
     {
+        app(\App\Services\IGamingRounds::class)->sync(); // pick up the latest game rounds
         $query = WalletTransaction::with('wallet.user');
 
         if ($type = $request->get('type')) {

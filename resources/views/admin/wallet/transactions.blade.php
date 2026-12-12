@@ -4,6 +4,8 @@
             <option value="">All Types</option>
             <option value="credit" @selected(request('type')==='credit')>Credit</option>
             <option value="debit" @selected(request('type')==='debit')>Debit</option>
+            <option value="game_bet" @selected(request('type')==='game_bet')>Game bet</option>
+            <option value="game_win" @selected(request('type')==='game_win')>Game win</option>
         </select>
         <input type="number" name="user_id" placeholder="User ID" value="{{ request('user_id') }}" class="fx-input text-sm w-32">
         <button class="fx-btn text-sm">Filter</button>
@@ -17,8 +19,9 @@
                 @forelse($transactions as $t)
                     <tr>
                         <td>{{ $t->wallet->user->name ?? '-' }}</td>
-                        <td style="color: {{ $t->type === 'credit' ? 'var(--fx-green)' : 'var(--fx-red)' }};">{{ ucfirst($t->type) }}</td>
-                        <td>₹{{ number_format($t->amount, 2) }}</td>
+                        @php $in = in_array($t->type, ['credit', 'deposit', 'game_win', 'transfer_in', 'refund', 'bonus_credit', 'contest_prize'], true); @endphp
+                        <td style="color: {{ $in ? 'var(--fx-green)' : 'var(--fx-red)' }};">{{ ucfirst(str_replace('_', ' ', $t->type)) }}</td>
+                        <td style="color: {{ $in ? 'var(--fx-green)' : 'var(--fx-red)' }};">{{ $in ? '+' : '−' }}₹{{ number_format($t->amount, 2) }}</td>
                         <td class="fx-muted">{{ $t->description }}</td>
                         <td class="fx-muted">{{ $t->created_at->format('d M Y, h:i A') }}</td>
                     </tr>

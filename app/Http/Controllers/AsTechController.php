@@ -193,9 +193,16 @@ class AsTechController extends Controller
             'deposit_balance' => 0, 'winnings_balance' => 0, 'bonus_balance' => 0,
         ]);
         if (IGamingApi::enabled()) {
+            // Settle any rounds from earlier play first, so the game gets the real balance.
+            app(\App\Services\IGamingRounds::class)->sync(true);
+            $wallet->refresh();
+            $balance = round((float) $wallet->deposit_balance + (float) $wallet->winnings_balance, 2);
+            if ($balance <= 0) {
+                return redirect('/dashboard#ag-root')->with('error', 'Aapke wallet mein balance nahi hai. Game khelne ke liye pehle deposit karein.');
+            }
             try {
                 $s = app(IGamingApi::class)->launch($uid, $gameId,
-                    (float) $wallet->deposit_balance + (float) $wallet->winnings_balance,
+                    $balance,
                     (string) ($request->user()->name ?? ''));
             } catch (\Throwable $e) {
                 return redirect('/dashboard#ag-root')->with('error', 'Game launch failed: ' . $e->getMessage());
@@ -213,6 +220,8 @@ class AsTechController extends Controller
             return response()->view('games.play', [
                 'gameUrl' => $s['launchUrl'],
                 'title' => (string) $request->query('t', $s['game']['name'] ?? 'Game'),
+                'walletUrl' => route('igaming.wallet'),
+                'balance' => number_format($balance, 2),
             ])->withHeaders(['Cache-Control' => 'no-store, no-cache, must-revalidate']);
         }
         try {

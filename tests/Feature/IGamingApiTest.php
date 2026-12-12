@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Models\Wallet;
+use App\Models\WalletTransaction;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -106,6 +108,48 @@ class IGamingApiTest extends TestCase
     public function test_ping_is_acknowledged(): void
     {
         $this->hook(['event' => 'ping', 'data' => ['message' => 'Test webhook']])->assertOk()->assertJson(['ok' => true]);
+    }
+
+    public function test_round_webhook_writes_wallet_transactions(): void
+    {
+        $w = Wallet::create(['user_id' => 7, 'deposit_balance' => 100, 'winnings_balance' => 0]);
+        $this->hook($this->round('r9', 40, 25))->assertOk();
+        $this->assertDatabaseHas('wallet_transactions', ['wallet_id' => $w->id, 'type' => 'game_bet', 'amount' => 40, 'reference_id' => 'ig_r9'], 'tenant');
+        $this->assertDatabaseHas('wallet_transactions', ['wallet_id' => $w->id, 'type' => 'game_win', 'amount' => 25, 'reference_id' => 'ig_r9'], 'tenant');
+        $this->assertEquals(2, WalletTransaction::count());
+    }
+
+    public function test_sync_pulls_missed_rounds_once(): void
+    {
+        Wallet::create(['user_id' => 7, 'deposit_balance' => 100, 'winnings_balance' => 0]);
+        Http::fake(['api.test/backend/v1/rounds*' => Http::response(['ok' => true, 'data' => ['items' => [
+            ['id' => 'a2', 'playerId' => '7', 'gameId' => 'g1', 'gameName' => 'Gems', 'currency' => 'INR', 'bet' => 10, 'win' => 0],
+            ['id' => 'a1', 'playerId' => '7', 'gameId' => 'g1', 'gameName' => 'Gems', 'currency' => 'INR', 'bet' => 20, 'win' => 50],
+        ], 'page' => 1, 'limit' => 200, 'total' => 2]])]);
+
+        $sync = app(\App\Services\IGamingRounds::class);
+        $this->assertSame(2, $sync->sync(true));
+        $this->assertSame(0, $sync->sync(true)); // already applied
+        // the same round arriving later by webhook is not applied again
+        $this->hook(['event' => 'round.settled', 'data' => ['roundId' => 'a1', 'playerId' => '7', 'currency' => 'INR', 'betAmount' => 20, 'winAmount' => 50]])
+            ->assertJson(['duplicate' => true]);
+
+        $w = Wallet::where('user_id', 7)->first();
+        $this->assertEquals(120, (float) $w->deposit_balance + (float) $w->winnings_balance);
+    }
+
+    public function test_launch_needs_wallet_balance(): void
+    {
+        Http::fake(['api.test/backend/v1/rounds*' => Http::response(['ok' => true, 'data' => ['items' => [], 'total' => 0]]),
+                    'api.test/backend/v1/game/launch' => Http::response(['ok' => true, 'data' => ['launchUrl' => 'https://game.test/play', 'game' => ['id' => 'g1', 'name' => 'Gems', 'provider' => 'JILI']]])]);
+        $u = User::create(['name' => 'P', 'email' => uniqid() . '@p.com', 'password' => 'x']);
+
+        $this->actingAs($u)->get('/games/launch/g1')->assertRedirect('/dashboard#ag-root');
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/v1/game/launch'));
+
+        Wallet::where('user_id', $u->id)->update(['deposit_balance' => 250]);
+        $this->actingAs($u)->get('/games/launch/g1')->assertOk()->assertSee('https://game.test/play', false)->assertSee('250.00');
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/v1/game/launch') && $r['balance'] == 250);
     }
 
     public function test_without_key_site_falls_back_to_astech(): void

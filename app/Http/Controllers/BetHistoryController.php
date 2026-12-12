@@ -11,6 +11,7 @@ class BetHistoryController extends Controller
 {
     public function index(Request $request)
     {
+        app(\App\Services\IGamingRounds::class)->sync();
         $base = AstechBetLog::where('user_id', (string) $request->user()->id);
 
         $totals = BetRounds::totals($base);
